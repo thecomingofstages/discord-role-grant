@@ -1,0 +1,18 @@
+name = "tcos-discord-register"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+# Public URL. The old Cloudflare Tunnel CNAME for this hostname must be deleted first.
+routes = [{ pattern = "discord-bot.thecomingofstages.com", custom_domain = true }]
+
+[vars]
+DISCORD_APPLICATION_ID = ""
+DISCORD_PUBLIC_KEY = ""
+DISCORD_GUILD_ID = ""
+DISCORD_MOD_CHANNEL_ID = ""
+GOOGLE_CLIENT_ID = ""
+SUPABASE_URL = ""
+
+# Secrets (set with `npx wrangler secret put NAME`, or in .dev.vars for `npm run dev`):
+#   DISCORD_BOT_TOKEN, DISCORD_CLIENT_SECRET, GOOGLE_CLIENT_SECRET,
+#   GOOGLE_SERVICE_ACCOUNT_KEY (whole JSON), SUPABASE_SERVICE_ROLE_KEY, SESSION_SECRET

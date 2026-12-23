@@ -1,6 +1,5 @@
 const { google } = require('googleapis');
 const fs = require('fs');
-require('dotenv').config();
 
 const SPREADSHEET_ID = process.env.SPREADSHEET_ID;
 const ROLES_SHEET = process.env.ROLES_SHEET_NAME || 'ROLES';
@@ -100,12 +99,6 @@ async function getRolesSheetData() {
 
   const dataRows = rows.slice(dataStartIndex).filter((r) => r.length > 0);
 
-  // DEBUG — remove after confirming correct detection
-  console.log('[DEBUG] headerRowIndex:', headerRowIndex);
-  console.log('[DEBUG] headers row:', JSON.stringify(headers));
-  console.log('[DEBUG] colIndex:', JSON.stringify(colIndex));
-  console.log('[DEBUG] roleColumns detected:', JSON.stringify(roleColumns));
-  if (dataRows[0]) console.log('[DEBUG] first data row:', JSON.stringify(dataRows[0]));
 
   return { headers, colIndex, roleColumns, dataRows, headerRowIndex, dataStartIndex };
 }
@@ -277,5 +270,6 @@ module.exports = {
   getRolesSheetData,
   getBaseDataSheetData,
   getRoleIdMap,
+  getSheetsClient,
   invalidateConfigCache,
 };
