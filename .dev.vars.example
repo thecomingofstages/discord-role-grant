@@ -1,0 +1,14 @@
+# Copy to .dev.vars for `npm run dev` and `npm run register-commands`. Never commit .dev.vars.
+DISCORD_APPLICATION_ID=
+DISCORD_PUBLIC_KEY=
+DISCORD_GUILD_ID=
+DISCORD_MOD_CHANNEL_ID=
+DISCORD_BOT_TOKEN=
+DISCORD_CLIENT_SECRET=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_SERVICE_ACCOUNT_KEY={"type":"service_account",...}
+SUPABASE_URL=https://xxxx.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=
+# node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+SESSION_SECRET=

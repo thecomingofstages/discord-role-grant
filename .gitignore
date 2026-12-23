@@ -2,3 +2,6 @@ node_modules/
 .env
 service-account-key.json
 cloudflared
+.dev.vars
+.wrangler/
+supabase/seed-from-sheets.sql
