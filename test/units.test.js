@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planFor, mergeRoles } from '../src/assignment.js';
+import { planFor, mergeRoles, today } from '../src/assignment.js';
 import { seal, unseal } from '../src/session.js';
-import { verifyDiscordRequest } from '../src/discord.js';
+import { discord, verifyDiscordRequest } from '../src/discord.js';
+import { addToSharedDrives } from '../src/google.js';
 import { buildSql, splitName } from '../scripts/migrate-from-sheets.js';
 
 const project = (o) => ({ _id: o.name, deleted_at: null, end_date: null, ...o });
@@ -103,4 +104,32 @@ test('buildSql: a missing name becomes an empty string, not null (columns are NO
     () => `uuid-${++n}`
   );
   assert.match(sql, /\('uuid-2', null, 'Cher', '', '', 'c@x\.com', null, null\)/);
+});
+
+test('today is the Bangkok date, not the UTC date', () => {
+  assert.equal(today(Date.parse('2026-12-31T20:00:00Z')), '2027-01-01');
+});
+
+test('discord waits and retries when rate limited', async (t) => {
+  let n = 0;
+  t.mock.method(globalThis, 'fetch', async () => (++n === 1 ? Response.json({ retry_after: 0.01 }, { status: 429 }) : Response.json({ ok: true })));
+  assert.deepEqual(await discord({}, '/x'), { ok: true });
+  assert.equal(n, 2);
+});
+
+test('addToSharedDrives leaves Managers and existing Content managers alone', async (t) => {
+  const { privateKey } = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const pem = Buffer.from(await crypto.subtle.exportKey('pkcs8', privateKey)).toString('base64');
+  const env = { GOOGLE_SERVICE_ACCOUNT_KEY: JSON.stringify({ client_email: 'bot@x.com', private_key: pem }) };
+  const added = [];
+  t.mock.method(globalThis, 'fetch', async (url, init = {}) => {
+    if (String(url).includes('/token')) return Response.json({ access_token: 't' });
+    if (init.method === 'POST') return added.push(JSON.parse(init.body).emailAddress), Response.json({});
+    if (!String(url).includes('pageToken')) return Response.json({ nextPageToken: '2', permissions: [{ emailAddress: 'reader@x.com', role: 'reader' }] });
+    return Response.json({ permissions: [{ emailAddress: 'Boss@x.com', role: 'organizer' }] });
+  });
+  await addToSharedDrives(env, ['d1'], 'boss@x.com');
+  await addToSharedDrives(env, ['d1'], 'reader@x.com');
+  assert.deepEqual(added, ['reader@x.com']);
 });

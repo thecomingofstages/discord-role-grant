@@ -37,6 +37,8 @@ beforeEach(() => {
     calls.push(call);
     const ok = (body) => Response.json(body);
     if (call.url.includes('staff?email=eq.new%40x.com')) return ok([]);
+    if (call.url.includes('/rest/v1/registration_request?_id=eq.req9')) return ok([{ _id: 'req9', email: 'a@x.com', department_id: 10, discord_id: 'gone' }]);
+    if (call.url.endsWith('/members/gone')) return new Response('Unknown Member', { status: 404 });
     if (call.url.startsWith('https://db.test/rest/v1/department')) return ok([{ _id: 10, name: 'ทั่วไป', project: { name: 'TCOS 4', end_date: null, deleted_at: null } }]);
     if (call.url.endsWith('/rest/v1/registration_request')) return ok([{ _id: 'req1', ...call.body }]);
     if (call.url.endsWith('/channels/mod/messages')) return new Response('Missing Access', { status: 403 });
@@ -95,4 +97,20 @@ test('POST /apply removes the request if the moderator message cannot be posted'
   const res = await worker.fetch(new Request('https://w.test/apply', { method: 'POST', headers: { Cookie: cookie }, body }), env, ctx());
   assert.equal(res.status, 500);
   assert.ok(calls.some((x) => x.method === 'DELETE' && x.url.endsWith('/registration_request?_id=eq.req1')));
+});
+
+test('approve stays approved when Discord roles cannot be given', async () => {
+  const kp = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+  const hex = (b) => Buffer.from(b).toString('hex');
+  const body = JSON.stringify({ type: 3, token: 'tok', data: { custom_id: 'approve:req9' }, member: { permissions: String(1 << 28), user: { id: 'mod1' } } });
+  const headers = {
+    'X-Signature-Ed25519': hex(await crypto.subtle.sign('Ed25519', kp.privateKey, new TextEncoder().encode('1' + body))),
+    'X-Signature-Timestamp': '1',
+  };
+  const c = ctx();
+  const publicKey = hex(await crypto.subtle.exportKey('raw', kp.publicKey));
+  await worker.fetch(new Request('https://w.test/interactions', { method: 'POST', headers, body }), { ...env, DISCORD_PUBLIC_KEY: publicKey }, c);
+  await c.done();
+  assert.ok(!calls.some((x) => x.body?.status === 'pending'), 'must not reopen: Reject would leave the staff row');
+  assert.ok(calls.some((x) => x.body?.content?.startsWith('Approved a@x.com, but roles were not given')));
 });

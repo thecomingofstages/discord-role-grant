@@ -47,18 +47,35 @@ async function serviceAccountToken(env) {
   return res.access_token;
 }
 
-// Adds the user as Content manager, same as the old Code.gs sync. The service account must be a Manager of the drive.
+// Adds the user as Content manager. Like the old sheet sync, never touches someone who already has that or more
+// (adding a Manager again could demote them). The service account must be a Manager of the drive.
 export async function addToSharedDrives(env, driveIds, email) {
   if (!driveIds.length) return;
-  const token = await serviceAccountToken(env);
+  const headers = { Authorization: `Bearer ${await serviceAccountToken(env)}`, 'Content-Type': 'application/json' };
   await Promise.all(
     driveIds.map(async (id) => {
-      const res = await fetch(`https://www.googleapis.com/drive/v3/files/${id}/permissions?supportsAllDrives=true`, {
+      const url = `https://www.googleapis.com/drive/v3/files/${id}/permissions?supportsAllDrives=true`;
+      if (await hasEditAccess(url, headers, email)) return;
+      const res = await fetch(url, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ type: 'user', role: 'fileOrganizer', emailAddress: email }),
       });
       if (!res.ok) console.error(`Drive ${id} add ${email} → ${res.status}: ${await res.text()}`);
     })
   );
+}
+
+async function hasEditAccess(url, headers, email) {
+  let pageToken = '';
+  do {
+    const page = `${url}&pageSize=100&fields=nextPageToken,permissions(emailAddress,role)${pageToken && `&pageToken=${encodeURIComponent(pageToken)}`}`;
+    const res = await fetch(page, { headers });
+    if (!res.ok) throw new Error(`Drive list ${url} → ${res.status}: ${await res.text()}`);
+    const { permissions = [], nextPageToken = '' } = await res.json();
+    const mine = permissions.find((p) => p.emailAddress?.toLowerCase() === email);
+    if (mine) return mine.role === 'organizer' || mine.role === 'fileOrganizer';
+    pageToken = nextPageToken;
+  } while (pageToken);
+  return false;
 }

@@ -1,10 +1,19 @@
 const API = 'https://discord.com/api/v10';
 
 export async function discord(env, path, init = {}) {
-  const res = await fetch(API + path, {
-    ...init,
-    headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, 'Content-Type': 'application/json', ...init.headers },
-  });
+  const request = () =>
+    fetch(API + path, {
+      ...init,
+      headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, 'Content-Type': 'application/json', ...init.headers },
+    });
+  let res = await request();
+  // Many staff registering at once hit Discord's rate limit; wait as told, but stay inside the Worker's time limit.
+  for (let attempt = 0; res.status === 429 && attempt < 2; attempt++) {
+    const { retry_after = 1 } = await res.clone().json().catch(() => ({}));
+    if (retry_after > 5) break;
+    await new Promise((resolve) => setTimeout(resolve, retry_after * 1000));
+    res = await request();
+  }
   if (!res.ok) {
     const err = new Error(`Discord ${init.method || 'GET'} ${path} → ${res.status}: ${await res.text()}`);
     err.status = res.status;

@@ -1,6 +1,7 @@
 // Pure: what a staff row (with nested staff_dept → department → project) should get in Discord.
 
-export const today = () => new Date().toISOString().slice(0, 10);
+// The date in Thailand (UTC+7, no daylight saving), so a project ends at Thai midnight.
+export const today = (now = Date.now()) => new Date(now + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 export const isActiveProject = (p, day = today()) => !p.deleted_at && (!p.end_date || p.end_date >= day);
 

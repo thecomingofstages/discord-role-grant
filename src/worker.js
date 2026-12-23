@@ -314,12 +314,18 @@ async function review(env, ctx, i, action, requestId) {
       if (e.status !== 409) throw e; // already in that department
     });
     await update(env, `registration_request?_id=eq.${req._id}`, { staff_id: staff._id });
-    const plan = await grant(env, ctx, await findStaff(env, req.email), req.discord_id, req.discord_username);
-    await patch(env, original, requestMessage(req, dept, 'อนุมัติแล้ว ✅'));
-    return followup(`Approved — ${plan.nickname}`);
   } catch (e) {
     // Put it back so a moderator can retry.
     await update(env, `registration_request?_id=eq.${req._id}`, { status: 'pending', reviewed_by: null, reviewed_at: null });
     return followup(`❌ ${e.message}`.slice(0, 2000));
+  }
+
+  // The staff row exists now, so the request stays approved: reopening it would let "Reject" leave that row behind.
+  await patch(env, original, requestMessage(req, dept, 'อนุมัติแล้ว ✅'));
+  try {
+    const plan = await grant(env, ctx, await findStaff(env, req.email), req.discord_id, req.discord_username);
+    return followup(`Approved — ${plan.nickname}`);
+  } catch (e) {
+    return followup(`Approved ${req.email}, but roles were not given. Ask them to press ลงทะเบียน again.\n${e.message}`.slice(0, 2000));
   }
 }
